@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroQuest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0c0a22; --bg2:#15123a; --panel:#1b1747; --ink:#ece4d0; --muted:#a59fc4;
+  --gold:#e8c36a; --gold2:#b8933f; --good:#6fd39a; --bad:#ef7a7a; --trap:#c77dff; --fog:#4a4670;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(ellipse at 50% 30%,#221c5c 0%,var(--bg) 70%);background-color:var(--bg);color:var(--ink);
+  font-family:"EB Garamond",Georgia,serif;font-size:18px;line-height:1.45;overflow-x:hidden}
+h1,h2,h3,.title{font-family:"Cinzel",Georgia,serif;letter-spacing:.04em;color:var(--gold);margin:.2em 0 .4em}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--gold2);background:linear-gradient(#2b2566,#1d1950);
+  color:var(--ink);padding:.55em 1.1em;transition:transform .1s,box-shadow .2s}
+button:hover:not(:disabled){box-shadow:0 0 14px rgba(232,195,106,.45)}
+button:active:not(:disabled){transform:scale(.98)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:linear-gradient(#e8c36a,#b8933f);color:#1a1433;font-weight:600;border-color:#f4dc9a}
+button.ghost{background:transparent;border-color:var(--fog)}
+input[type=text]{font:inherit;padding:.55em .8em;border-radius:10px;border:1px solid var(--gold2);background:#0f0c2b;color:var(--ink);width:100%}
+textarea{font:13px monospace;width:100%;min-height:90px;background:#0f0c2b;color:var(--ink);border:1px solid var(--fog);border-radius:8px;padding:8px}
+.screen{display:none;min-height:100vh;padding:16px}
+.screen.active{display:block}
+.center{max-width:640px;margin:0 auto}
+.card{background:linear-gradient(180deg,var(--panel),#141139);border:1px solid #3a3480;border-radius:var(--radius);padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.muted{color:var(--muted)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.spacer{flex:1}
+/* Top bar */
+.topbar{display:flex;align-items:center;gap:12px;padding:8px 4px 12px;flex-wrap:wrap}
+.topbar .title{font-size:1.2rem;margin:0}
+.pill{font-size:.85rem;border:1px solid var(--fog);border-radius:999px;padding:2px 10px;color:var(--muted)}
+/* Map */
+.mapwrap{display:flex;gap:16px;align-items:flex-start}
+#map{flex:1;min-width:0}
+#map svg{width:100%;height:auto;max-height:78vh;display:block;margin:0 auto}
+.hex{cursor:pointer;transition:filter .25s}
+.hex:hover{filter:brightness(1.25) drop-shadow(0 0 10px rgba(232,195,106,.6))}
+.hex.selected polygon.face{stroke:#fff;stroke-width:4}
+.hex text{pointer-events:none;font-family:"Cinzel",serif}
+@keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.glow{animation:pulse 3s ease-in-out infinite}
+/* Side panel */
+#panel{width:340px;flex-shrink:0;position:sticky;top:12px}
+.bar{height:14px;background:#0f0c2b;border-radius:999px;border:1px solid #3a3480;overflow:hidden;position:relative}
+.bar>div{height:100%;background:linear-gradient(90deg,#b8933f,#e8c36a);transition:width .5s}
+.bar .mark{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--bad)}
+.status{font-family:"Cinzel",serif;font-size:.95rem;padding:4px 10px;border-radius:8px;display:inline-block}
+.status.chained{background:#3b1d4d;color:var(--trap)}
+.status.free{background:#173a2b;color:var(--good)}
+.status.unsorted{background:#2a2750;color:var(--muted)}
+.btncol{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+/* Quiz */
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.tier{font-family:"Cinzel",serif;font-size:.8rem;padding:2px 10px;border-radius:999px;border:1px solid}
+.tier.spell{color:var(--gold);border-color:var(--gold2)}
+.tier.cantrip{color:#8fd3ff;border-color:#4f86b0}
+.qtext{font-size:1.25rem;margin:10px 0 16px}
+.choices{display:flex;flex-direction:column;gap:10px}
+.choice{text-align:left;background:#16133f;border-color:#3a3480;padding:.75em 1em}
+.choice.correct{border-color:var(--good);background:#14382a}
+.adminkey{margin-top:12px;padding:8px 12px;border:1px dashed var(--gold);border-radius:10px;font-size:.9rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.adminkey b{flex:1;min-width:160px}
+.adminrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #2c2766}
+.adminrow .nm{flex:1;min-width:170px}
+.adminrow button{padding:5px 9px;font-size:.85rem}
+.choice.alsotrue{border-color:var(--good);background:#10291f;box-shadow:inset 4px 0 0 var(--good)}
+.choice.alsotrue::after{content:" ✔ true";color:var(--good);font-size:.8em;font-weight:600}
+.choice.wrong{border-color:var(--bad);background:#3a1a24}
+.choice.trapped{border-color:var(--trap);background:#33183f}
+.idk{margin-top:12px;border-style:dashed;border-color:var(--fog);background:transparent;color:var(--muted)}
+.feedback{margin-top:16px;padding:14px;border-radius:10px;background:#100d2e;border-left:4px solid var(--gold)}
+.feedback.good{border-color:var(--good)} .feedback.bad{border-color:var(--bad)} .feedback.trap{border-color:var(--trap)} .feedback.idk{border-color:var(--fog)}
+.src{font-size:.85rem;color:var(--muted);margin-top:8px}
+.pts{font-family:"Cinzel",serif;font-weight:700}
+/* Grimoire */
+.scroll{background:linear-gradient(#f1e4c3,#e2cf9e);color:#2b1d0e;border-radius:12px;padding:22px 24px;border:2px solid #b8933f;box-shadow:inset 0 0 40px rgba(120,80,20,.35)}
+.scroll h2,.scroll h3{color:#5a3a10}
+.scroll li{margin:6px 0}
+.scroll .src{color:#6b5530}
+/* Boss */
+.hp{height:18px;background:#2a0f1c;border:1px solid var(--bad);border-radius:999px;overflow:hidden}
+.hp>div{height:100%;background:linear-gradient(90deg,#ef7a7a,#ff4f6d);transition:width .4s}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--gold);padding:10px 18px;border-radius:10px;z-index:50;display:none}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.85rem;color:var(--muted);margin-top:8px;justify-content:center}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}
+@media (max-width:820px){
+  body{font-size:17px}
+  .mapwrap{flex-direction:column}
+  #panel{width:100%;position:static}
+  .qtext{font-size:1.12rem}
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<section id="s-login" class="screen active">
+  <div class="center" style="padding-top:8vh">
+    <div class="card" style="text-align:center">
+      <div style="font-size:3rem">🧠</div>
+      <h1>NeuroQuest</h1>
+      <p class="muted">Level up all 10 topics, then beat the Final Boss.</p>
+      <div style="max-width:360px;margin:18px auto;text-align:left">
+        <label class="muted">Your name</label>
+        <input id="username" type="text" placeholder="e.g. alex" autocomplete="off">
+        <div class="row" style="margin-top:12px"><button class="primary" style="flex:1" onclick="App.login()">Start</button></div>
+        <details style="margin-top:16px"><summary class="muted">Have a save code from another device?</summary>
+          <textarea id="importCode" placeholder="Paste your save code here"></textarea>
+          <button style="margin-top:8px" onclick="App.importSave()">Restore save</button>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MAP -->
+<section id="s-map" class="screen">
+  <div class="topbar">
+    <span class="title">🧠 NeuroQuest</span>
+    <span class="pill" id="who"></span>
+    <span class="pill" id="progressPill"></span>
+    <span class="spacer"></span>
+    <button class="ghost" id="adminBtn" style="display:none" onclick="App.showAdmin()">🛠 Admin</button>
+    <button class="ghost" onclick="App.showSave()">Save code</button>
+    <button class="ghost" onclick="App.logout()">Switch player</button>
+  </div>
+  <div class="mapwrap">
+    <div id="map"></div>
+    <aside id="panel"></aside>
+  </div>
+  <div class="legend">
+    <span style="--c:#e8c36a">Unlocked</span>
+    <span style="--c:#c77dff">Needs study</span>
+    <span style="--c:#6d68a0">Not started</span>
+    <span style="--c:#2a2750">Coming soon</span>
+  </div>
+</section>
+
+<!-- QUIZ -->
+<section id="s-admin" class="screen"><div class="center" id="admin" style="max-width:820px"></div></section>
+<section id="s-quiz" class="screen"><div class="center" id="quiz"></div></section>
+
+<!-- GRIMOIRE -->
+<section id="s-grim" class="screen"><div class="center" id="grim" style="max-width:760px"></div></section>
+
+<!-- SAVE -->
+<section id="s-save" class="screen">
+  <div class="center"><div class="card">
+    <h2>Your Save Code</h2>
+    <p class="muted">Progress saves automatically in this browser. To move to another device, copy this code and paste it on the start screen there.</p>
+    <textarea id="saveCode" readonly onclick="this.select()"></textarea>
+    <div class="row" style="margin-top:10px"><button class="primary" onclick="App.copySave()">Copy</button><button onclick="App.go('map')">Back to map</button></div>
+  </div></div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<!-- Hub data files: each pushes into window.HUBS -->
+<script src="data/hub01-neurons.js"></script>
+<!-- Past-exam question banks: each sets window.BANK[hubId] -->
+<script src="data/bank-neurons.js"></script>
+<script src="data/bank-synapses.js"></script>
+<script src="data/bank-anatomy.js"></script>
+<script src="data/bank-audition.js"></script>
+<script src="data/bank-vision.js"></script>
+<script src="data/bank-somato.js"></script>
+<script src="data/bank-motor.js"></script>
+<script src="data/bank-chem.js"></script>
+<script src="data/bank-memory.js"></script>
+<script src="data/bank-sleepmind.js"></script>
+<script src="data/hub02-synapses.js" onerror="void 0"></script>
+<script src="data/hub03-anatomy.js" onerror="void 0"></script>
+<script src="data/hub04-audition.js" onerror="void 0"></script>
+<script src="data/hub05-vision.js" onerror="void 0"></script>
+<script src="data/hub06-somato.js" onerror="void 0"></script>
+<script src="data/hub07-motor.js" onerror="void 0"></script>
+<script src="data/hub08-chem.js" onerror="void 0"></script>
+<script src="data/hub09-memory.js" onerror="void 0"></script>
+<script src="data/hub10-sleep-mental.js" onerror="void 0"></script>
+
+<script>
+/* ═════════════ CONFIG ═════════════ */
+const CFG = {
+  SPELL:   { correct: 4, wrong: -2, idk: 0 },
+  CANTRIP: { correct: 2, wrong: -1, idk: 0 },
+  CHAIN_BELOW: 50,          // mastery % under this chains the hub
+  FINAL_NEEDS: 70,
+  ADMIN_NAME: "admin",      // type this as the name to open admin mode
+  ADMIN_CODE: "neuro10",    // admin passcode (change it here)          // every hub must be ≥ this (and unchained) for the Final Casting
+  DIAG_PER_HUB: 5,          // Sorting Trial questions per hub
+  PRACTICE_LEN: 12,         // questions per Practice Trial
+  SEAL_DRAW: 5, SEAL_PASS: 3,   // quick check: 2 from the notes' check + 3 exam questions
+  WINDOW: 20,               // mastery = last N answers in that hub
+  BOSS_Q: 20, BOSS_HP: 14,  // final: 20 questions, need 14 hits
+  // Average questions per ~100-question final, 2021–2024 (from the past-exam topic counts).
+  // Used to weight the Final Boss and shown on each topic's panel.
+  FINAL_SHARE: { neurons:9, synapses:8, anatomy:6.5, audition:6, vision:15, somato:7, motor:6.5, chem:14, memory:13, sleepmind:14 }
+};
+
+/* The ten schools. Data files fill in the content; missing ones show as Sealed. */
+const ROSTER = [
+  { id:"neurons",  num:1,  name:"Neurons, Resting & Action Potentials",       topic:"Neurons, Resting & Action Potentials", rune:"⚡", color:"#f2c14e", ax:[0,-1] },
+  { id:"synapses", num:2,  name:"Synapses",    topic:"Synapses",                              rune:"🜂", color:"#ff9f6b", ax:[1,-1] },
+  { id:"anatomy",  num:3,  name:"Neuroanatomy",   topic:"Neuroanatomy",                          rune:"🗺", color:"#9bd27a", ax:[1,0] },
+  { id:"audition", num:4,  name:"Audition",       topic:"Audition",                              rune:"🜁", color:"#7ec8e3", ax:[0,1] },
+  { id:"vision",   num:5,  name:"Vision",     topic:"Vision",                                rune:"👁", color:"#b49cff", ax:[-1,1] },
+  { id:"somato",   num:6,  name:"Somatosensation",    topic:"Somatosensation",                       rune:"✋", color:"#f28bb3", ax:[-1,0] },
+  { id:"motor",    num:7,  name:"Motor Control",           topic:"Motor Control",                         rune:"⚙", color:"#d9a066", ax:[0,-2] },
+  { id:"chem",     num:8,  name:"Chemical Control",   topic:"Chemical Control",                      rune:"⚗", color:"#6fd3b8", ax:[2,-1] },
+  { id:"memory",   num:9,  name:"Memory (Systems & Mechanisms)",     topic:"Memory (Systems & Mechanisms)",         rune:"📜", color:"#e8d56a", ax:[0,2] },
+  { id:"sleepmind",num:10, name:"Rhythms, Sleep & Mental Illness",         topic:"Rhythms, Sleep & Mental Illness",       rune:"☾", color:"#8aa0ff", ax:[-2,1] }
+];
+
+/* ═════════════ STATE ═════════════ */
+const HUBDATA = {}; (window.HUBS||[]).forEach(h => { h.questions = (h.questions||[]).concat((window.BANK||{})[h.id]||[]); HUBDATA[h.id] = h; });
+let S = null;           // player save
+let selected = null;    // selected hub id
+let run = null;         // active quiz run
+
+const KEY = n => "neuroQuest:" + n.toLowerCase();
+function blankSave(name){ return { v:1, name, hubs:{}, finalWon:false, created:Date.now() }; }
+function hubState(id){
+  if(!S.hubs[id]) S.hubs[id] = { sorted:false, rec:[], chained:false, seen:{}, missed:{}, traps:0, studied:0 };
+  return S.hubs[id];
+}
+function persist(){ try{ localStorage.setItem(KEY(S.name), JSON.stringify(S)); localStorage.setItem("neuroQuest:last", S.name);}catch(e){} }
+
+/* ═════════════ SCORING ═════════════ */
+function mastery(id){
+  const h = hubState(id); const r = h.rec.slice(-CFG.WINDOW);
+  if(!r.length) return 0;
+  const p = r.reduce((a,x)=>a+x.p,0), m = r.reduce((a,x)=>a+x.m,0);
+  return Math.max(0, Math.round(100*p/m));
+}
+function hubStatus(id){
+  if(!HUBDATA[id]) return "sealed";
+  const h = hubState(id);
+  if(!h.sorted) return "unsorted";
+  return h.chained ? "chained" : "free";
+}
+function finalReady(){ return ROSTER.every(r => hubStatus(r.id)==="free" && mastery(r.id) >= CFG.FINAL_NEEDS); }
+
+/* ═════════════ UTIL ═════════════ */
+const $ = s => document.querySelector(s);
+const shuffle = a => { a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+function toast(msg){ const t=$("#toast"); t.innerHTML=msg; t.style.display="block"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none",2600); }
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function norm(s){ return String(s).toLowerCase().replace(/[−–—]/g,"-").replace(/\bmv\b/g,"").replace(/[^a-z0-9+\-. ]/g,"").replace(/\s+/g," ").trim(); }
+function lev(a,b){ const d=Array.from({length:a.length+1},(_,i)=>[i]); for(let j=1;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[a.length][b.length]; }
+function blankOk(input, accept){
+  const x = norm(input); if(!x) return false;
+  return accept.some(a => { const y = norm(a); if(x===y) return true;
+    if(/^[a-z ]+$/.test(y) && y.length>=6 && lev(x,y)<=1) return true;  // forgive one typo on longer words
+    return false; });
+}
+function srcLabel(hubId, src){
+  const H = HUBDATA[hubId]; if(!H||!src) return "";
+  return src.replace(/\b([A-Z]{2,5})\b(?=(\s*\d)?)/g, (k,_,d) => H.sources && H.sources[k] ? H.sources[k]+(d?", slide":"") : k);
+}
+
+/* ═════════════ APP ═════════════ */
+const App = {
+  go(name){ document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active")); $("#s-"+name).classList.add("active"); window.scrollTo(0,0); if(name==="map") this.drawMap(); },
+
+  login(){
+    const name = $("#username").value.trim();
+    if(!name){ toast("Enter your name first."); return; }
+    if(name.toLowerCase()===CFG.ADMIN_NAME){
+      const code = prompt("Admin passcode:");
+      if(code!==CFG.ADMIN_CODE){ toast("Wrong passcode."); return; }
+      let sv=null; try{ sv = JSON.parse(localStorage.getItem(KEY(CFG.ADMIN_NAME))||"null"); }catch(e){}
+      S = sv || blankSave(CFG.ADMIN_NAME); S.admin = true;
+      ROSTER.forEach(r=>{ if(HUBDATA[r.id]) hubState(r.id).sorted = true; });
+      persist(); return this.showAdmin();
+    }
+    let saved=null; try{ saved = JSON.parse(localStorage.getItem(KEY(name))||"null"); }catch(e){}
+    S = saved || blankSave(name);
+    persist();
+    if(!saved){ this.startSorting(true); } else { toast("Welcome back, "+esc(S.name)+"."); this.go("map"); }
+  },
+  logout(){ S=null; selected=null; $("#username").value=""; this.go("login"); },
+  showSave(){ $("#saveCode").value = btoa(unescape(encodeURIComponent(JSON.stringify(S)))); this.go("save"); },
+  copySave(){ const t=$("#saveCode"); t.select(); try{navigator.clipboard.writeText(t.value);}catch(e){document.execCommand("copy");} toast("Save code copied."); },
+  importSave(){
+    try{ const o = JSON.parse(decodeURIComponent(escape(atob($("#importCode").value.trim()))));
+      if(!o.name||!o.hubs) throw 0; S=o; persist(); toast("Save restored. Welcome back, "+esc(S.name)+"."); this.go("map");
+    }catch(e){ toast("That save code didn't work. Check you copied all of it."); }
+  },
+
+  /* ── MAP ── */
+  drawMap(){
+    $("#who").textContent = "👤 " + S.name;
+    const free = ROSTER.filter(r=>hubStatus(r.id)==="free" && mastery(r.id)>=CFG.FINAL_NEEDS).length;
+    $("#adminBtn").style.display = S && S.admin ? "" : "none";
+    $("#progressPill").textContent = `Topics at ${CFG.FINAL_NEEDS}%+: ${free}/10`;
+    const size=64, w=Math.sqrt(3)*size;
+    const pos = ([q,r]) => [w*(q + r/2), 1.5*size*r];
+    const pts = (cx,cy,s) => Array.from({length:6},(_,i)=>{const a=Math.PI/180*(60*i-30);return (cx+s*Math.cos(a)).toFixed(1)+","+(cy+s*Math.sin(a)).toFixed(1);}).join(" ");
+    let g = "";
+    // center: Final Casting
+    const ready = finalReady();
+    g += `<g class="hex" onclick="App.select('final')">
+      <polygon points="${pts(0,0,size-3)}" fill="${ready?'#3a2a0a':'#1a163f'}" stroke="${ready?'#ffe9a8':'#5a5490'}" stroke-width="3" class="face ${ready?'glow':''}"/>
+      <text x="0" y="-6" text-anchor="middle" font-size="26">${S.finalWon?'👑':'🌟'}</text>
+      <text x="0" y="22" text-anchor="middle" font-size="12" fill="${ready?'#ffe9a8':'#8a85b8'}">FINAL BOSS</text></g>`;
+    ROSTER.forEach(r=>{
+      const [x,y] = pos(r.ax), st = hubStatus(r.id), m = mastery(r.id);
+      const fill = st==="sealed" ? "#1c1940" : st==="unsorted" ? "#2a2758" : st==="chained" ? "#2a1838" : "#2c2560";
+      const stroke = st==="free" ? r.color : st==="chained" ? "#c77dff" : "#4a4670";
+      const opacity = st==="sealed" ? .55 : 1;
+      g += `<g class="hex ${selected===r.id?'selected':''}" onclick="App.select('${r.id}')" opacity="${opacity}">
+        <polygon class="face" points="${pts(x,y,size-3)}" fill="${fill}" stroke="${stroke}" stroke-width="3"/>
+        ${st==="free" ? `<polygon points="${pts(x,y,(size-10)*Math.max(.15,m/100))}" fill="${r.color}" opacity=".22"/>`:""}
+        ${st==="chained" ? `<polygon points="${pts(x,y,size-3)}" fill="url(#fog)"/><text x="${x+30}" y="${y-26}" font-size="18">⛓</text>`:""}
+        <text x="${x}" y="${y-8}" text-anchor="middle" font-size="24">${st==="sealed"?"🔒":r.rune}</text>
+        <text x="${x}" y="${y+16}" text-anchor="middle" font-size="10.5" fill="#ece4d0">${esc(r.topic.split(/[,(&]/)[0].trim())}</text>
+        <text x="${x}" y="${y+32}" text-anchor="middle" font-size="11" fill="${st==='free'?r.color:'#a59fc4'}">${st==="free"||st==="chained" ? m+"%" : st==="unsorted"?"not started":"coming soon"}</text>
+      </g>`;
+    });
+    $("#map").innerHTML = `<svg viewBox="-300 -330 600 640" xmlns="http://www.w3.org/2000/svg">
+      <defs><radialGradient id="fog"><stop offset="0" stop-color="#c77dff" stop-opacity=".05"/><stop offset="1" stop-color="#c77dff" stop-opacity=".35"/></radialGradient></defs>${g}</svg>`;
+    this.drawPanel();
+  },
+  select(id){ selected=id; this.drawMap(); if(window.innerWidth<820) $("#panel").scrollIntoView({behavior:"smooth"}); },
+
+  drawPanel(){
+    const P = $("#panel");
+    if(!selected){ P.innerHTML = `<div class="card"><h3>How it works</h3><p class="muted">Tap a topic to see your score. If a topic needs study, read its notes and pass a quick check to unlock practice. Get every topic to ${CFG.FINAL_NEEDS}% to unlock the Final Boss in the middle.</p></div>`; return; }
+    if(selected==="final"){
+      const ready = finalReady();
+      const weak = ROSTER.filter(r=>!(hubStatus(r.id)==="free"&&mastery(r.id)>=CFG.FINAL_NEEDS));
+      P.innerHTML = `<div class="card"><h2>🌟 Final Boss</h2>
+        <p>${CFG.BOSS_Q} questions from all 10 topics. Get ${CFG.BOSS_HP} right to win.</p>
+        <p class="muted" style="font-size:.85rem">Topics that show up more on real finals (Vision & Attention, Chemical Control & Motivation, Sleep & Mental Illness, Memory) get more questions.</p>
+        ${S.finalWon?'<p style="color:var(--good)">👑 You already won! You can fight again for practice.</p>':''}
+        ${ready?'':`<p class="muted">Still need work:</p><ul>${weak.map(r=>`<li>${r.rune} ${esc(r.topic)}: ${hubStatus(r.id)==="sealed"?"coming soon":hubStatus(r.id)==="unsorted"?"not started":mastery(r.id)+"%"+(hubStatus(r.id)==="chained"?" ⛓":"")}</li>`).join("")}</ul>`}
+        <div class="btncol"><button class="primary" ${ready?"":"disabled"} onclick="App.startBoss()">Fight the Final Boss</button></div></div>`;
+      return;
+    }
+    const r = ROSTER.find(x=>x.id===selected), st=hubStatus(r.id), m=mastery(r.id), H=HUBDATA[r.id], h=hubState(r.id);
+    if(st==="sealed"){ P.innerHTML = `<div class="card"><h2>${r.rune} ${esc(r.name)}</h2><p>🔒 Questions for this topic are coming soon.</p></div>`; return; }
+    const label = {free:"Unlocked", chained:"Needs study 📖", unsorted:"Not started"}[st];
+    const why = st==="chained" ? (h.lastChainReason||"Read the notes and pass the quick check to unlock practice.") : "";
+    P.innerHTML = `<div class="card">
+      <h2>${r.rune} ${esc(r.name)}</h2>
+      <span class="status ${st}">${label}</span>
+      ${CFG.FINAL_SHARE[r.id]?`<p class="muted" style="font-size:.85rem;margin:8px 0 0">On recent finals (2021–24): about ${Math.round(CFG.FINAL_SHARE[r.id])} of every 100 questions.</p>`:""}
+      ${st!=="unsorted"?`<div style="margin:14px 0 4px" class="row"><span>Mastery</span><span class="spacer"></span><b>${m}%</b></div>
+      <div class="bar"><div style="width:${m}%"></div><span class="mark" style="left:${CFG.CHAIN_BELOW}%"></span><span class="mark" style="left:${CFG.FINAL_NEEDS}%;background:var(--gold)"></span></div>
+      <p class="muted" style="font-size:.8rem;margin:2px 0">Red line = ${CFG.CHAIN_BELOW}% (below it, study first). Gold line = ${CFG.FINAL_NEEDS}% (goal for the Final Boss).</p>
+      <p class="muted" style="font-size:.85rem">Last ${Math.min(h.rec.length,CFG.WINDOW)} answers · Quick checks passed: ${h.studied}</p>`:""}
+      ${why?`<p style="color:var(--trap)">${why}</p>`:""}
+      <div class="btncol">
+        ${st==="unsorted"?`<button class="primary" onclick="App.startSorting(false,'${r.id}')">Take the placement quiz (${CFG.DIAG_PER_HUB} questions)</button>`:""}
+        <button ${st==="chained"?'class="primary"':''} onclick="App.openGrimoire('${r.id}')">📖 Study notes</button>
+        <button ${st==="free"?'class="primary"':''} ${st==="free"?"":"disabled"} onclick="App.startPractice('${r.id}')">✏️ Practice (${CFG.PRACTICE_LEN} questions)</button>
+        ${st==="chained"?`<p class="muted" style="font-size:.85rem;margin:0">Practice unlocks after you read the notes and get ${CFG.SEAL_PASS} of ${CFG.SEAL_DRAW} on the quick check.</p>`:""}
+      </div></div>`;
+  },
+
+  /* ── RUN BUILDERS ── */
+  startSorting(first, onlyId){
+    const ids = onlyId ? [onlyId] : ROSTER.map(r=>r.id).filter(id=>HUBDATA[id] && !hubState(id).sorted);
+    if(!ids.length){ this.go("map"); return; }
+    let qs=[]; ids.forEach(id => shuffle(HUBDATA[id].questions.filter(q=>q.tier==="spell")).slice(0,CFG.DIAG_PER_HUB).forEach(q=>qs.push({hub:id,q})));
+    run = { kind:"sorting", title:"Placement Quiz", intro: first
+      ? `Hi ${esc(S.name)}! This quick quiz finds where you're strong and where you need work. <b>Don't guess:</b> “I don't know” is 0 points, but a wrong answer loses points.`
+      : "A few questions to see where you stand on this topic.", items: shuffle(qs), i:0, hubs:ids, tally:{} };
+    this.renderQ();
+  },
+  startPractice(id){
+    const H=HUBDATA[id], h=hubState(id);
+    // weight toward missed, then unseen, then the rest
+    const score = q => (h.missed[q.id]?0:1) + (h.seen[q.id]?1:0) + Math.random()*.9;
+    const pool = [...H.questions].sort((a,b)=>score(a)-score(b)).slice(0,CFG.PRACTICE_LEN);
+    run = { kind:"practice", title:`Practice · ${ROSTER.find(r=>r.id===id).name}`, items: shuffle(pool).map(q=>({hub:id,q})), i:0, hubs:[id], tally:{} };
+    this.renderQ();
+  },
+  startBoss(){
+    // split BOSS_Q across topics by how often each shows up on real finals (at least 1 each)
+    const W=CFG.FINAL_SHARE, tot=ROSTER.reduce((s,r)=>s+(W[r.id]||1),0);
+    const raw=ROSTER.map(r=>({id:r.id, x:(W[r.id]||1)*CFG.BOSS_Q/tot}));
+    raw.forEach(o=>o.n=Math.max(1,Math.floor(o.x)));
+    let left=CFG.BOSS_Q-raw.reduce((s,o)=>s+o.n,0);
+    [...raw].sort((a,b)=>(b.x-Math.floor(b.x))-(a.x-Math.floor(a.x))).forEach(o=>{ if(left>0){o.n++;left--;} });
+    let qs=[]; raw.forEach(o=>{ const sp=HUBDATA[o.id].questions.filter(q=>q.tier==="spell"); shuffle(sp).slice(0,o.n).forEach(q=>qs.push({hub:o.id,q})); });
+    run = { kind:"boss", title:"Final Boss", items: shuffle(qs).slice(0,CFG.BOSS_Q), i:0, hubs:ROSTER.map(r=>r.id), tally:{}, hp:CFG.BOSS_HP, missedHubs:{} };
+    this.renderQ();
+  },
+
+  /* ── QUESTION RENDER ── */
+  renderQ(){
+    this.go("quiz");
+    const it = run.items[run.i], q = it.q, r = ROSTER.find(x=>x.id===it.hub);
+    const isSpell = q.tier==="spell";
+    if(isSpell && (q.multi || q.choices.some(c=>/of the above|^\s*both\b|^\s*neither\b|\b[a-e] and [a-e]\b/i.test(c)))) q.keepOrder = true;
+    run.order = isSpell ? (q.keepOrder ? q.choices.map((_,k)=>k) : shuffle(q.choices.map((_,k)=>k))) : null;
+    run.answered = false;
+    const boss = run.kind==="boss" ? `<div style="margin:6px 0 14px"><div class="row"><span>👾 Boss HP</span><span class="spacer"></span><span>${run.hp} / ${CFG.BOSS_HP}</span></div><div class="hp"><div style="width:${100*run.hp/CFG.BOSS_HP}%"></div></div></div>` : "";
+    $("#quiz").innerHTML = `<div class="card">
+      <div class="qhead"><h3 style="margin:0">${run.title}</h3><span class="muted">${run.i+1} / ${run.items.length}</span></div>
+      ${run.i===0 && run.intro ? `<p class="muted">${run.intro}</p>`:""}
+      ${boss}
+      <div class="row"><span class="tier ${q.tier}">${isSpell?"Exam-style · +4 / −2":"Quick recall · +2 / −1"}</span><span class="muted" style="font-size:.9rem">${r.rune} ${esc(r.topic)}</span></div>
+      <div class="qtext">${q.q}</div>
+      ${isSpell
+        ? `<div class="choices">${run.order.map(k=>`<button class="choice" data-k="${k}" onclick="App.answer(${k})">${q.keepOrder?String.fromCharCode(97+k)+") ":""}${q.choices[k]}</button>`).join("")}</div>`
+        : `<div class="row"><input id="blank" type="text" placeholder="Type your answer" autocomplete="off" onkeydown="if(event.key==='Enter')App.answer($('#blank').value)"><button class="primary" onclick="App.answer($('#blank').value)">Submit</button></div>`}
+      <button class="idk" onclick="App.answer(null)">🤷 I don't know (0 pts)</button>
+      ${S.admin?`<div class="adminkey">🛠 Answer: <b>${isSpell?(q.keepOrder?String.fromCharCode(97+q.answer)+") ":"")+q.choices[q.answer]:esc(q.accept.join(" / "))}</b>
+        <button class="ghost" onclick="App.adminSkip()">Skip ⏭</button><button class="ghost" onclick="App.showAdmin()">Admin menu</button></div>`:""}
+      <div id="fb"></div></div>`;
+    if(!isSpell) setTimeout(()=>$("#blank")&&$("#blank").focus(),50);
+  },
+
+  answer(val){
+    if(run.answered) return; run.answered = true;
+    const it = run.items[run.i], q = it.q, h = hubState(it.hub), isSpell = q.tier==="spell";
+    const P = isSpell ? CFG.SPELL : CFG.CANTRIP;
+    let kind;
+    if(val===null) kind="idk";
+    else if(isSpell) kind = val===q.answer ? "correct" : "wrong";
+    else kind = blankOk(val, q.accept) ? "correct" : "wrong";
+    const mixup = isSpell && val!==null && val!==q.answer && val===q.trap && q.trapWhy;
+    const pts = P[kind];
+    // record
+    h.rec.push({ p:pts, m:P.correct, t:Date.now() }); if(h.rec.length>60) h.rec = h.rec.slice(-60);
+    h.seen[q.id] = (h.seen[q.id]||0)+1;
+    if(kind==="correct") delete h.missed[q.id]; else h.missed[q.id]=1;
+    run.tally[it.hub] = run.tally[it.hub] || {c:0,n:0}; run.tally[it.hub].n++; if(kind==="correct") run.tally[it.hub].c++;
+    if(run.kind==="boss"){ if(kind==="correct") run.hp--; else run.missedHubs[it.hub]=1; }
+    persist();
+    // paint
+    // for "all of the above" / "more than one of the above": also highlight the true options
+    const also = !isSpell ? [] : Array.isArray(q.multi) ? q.multi
+      : /^\s*all of the above/i.test(q.choices[q.answer]||"") ? q.choices.map((c,k)=>k).filter(k=>k<q.answer && !/of the above|none/i.test(q.choices[k])) : [];
+    if(isSpell) document.querySelectorAll(".choice").forEach(b=>{ const k=+b.dataset.k; b.disabled=true;
+      if(k===q.answer) b.classList.add("correct"); else if(k===val) b.classList.add("wrong");
+      if(also.includes(k)) b.classList.add("alsotrue"); });
+    else { const b=$("#blank"); if(b) b.disabled=true; }
+    document.querySelector(".idk").disabled = true;
+    const head = { correct:`✨ Correct! <span class="pts" style="color:var(--good)">+${pts}</span>`,
+      wrong:`✗ Not quite. <span class="pts" style="color:var(--bad)">${pts}</span>`,
+      idk:`👍 Good call not guessing. <span class="pts">0</span>` }[kind];
+    const ans = isSpell ? "" : `<div>Accepted answer: <b>${esc(q.accept[0])}</b></div>`;
+    const last = run.i === run.items.length-1 || (run.kind==="boss" && run.hp<=0);
+    $("#fb").innerHTML = `<div class="feedback ${kind==='correct'?'good':kind==='idk'?'idk':'bad'}">
+      <div>${head}</div>${ans}${also.length?`<div>True options: <b>${also.map(k=>String.fromCharCode(97+k)).join(", ")}</b></div>`:""}
+      ${mixup ? `<p style="margin:.5em 0"><b>⚠️ Common mix-up:</b> ${q.trapWhy}</p>`:""}
+      <p style="margin:.5em 0">${q.explain||""}</p>
+      <div class="src">📜 Source: ${esc(srcLabel(it.hub,q.src))}</div></div>
+      <div class="row" style="margin-top:14px"><span class="spacer"></span><button class="primary" onclick="App.next()">${last?"Finish":"Next →"}</button></div>`;
+  },
+
+  next(){
+    run.i++;
+    if(run.kind==="boss" && run.hp<=0) return this.finishRun();
+    if(run.i >= run.items.length) return this.finishRun();
+    this.renderQ();
+  },
+
+  finishRun(){
+    const lines=[];
+    if(run.kind==="sorting" || run.kind==="practice"){
+      run.hubs.forEach(id=>{ const h=hubState(id); h.sorted=true;
+        const tt=run.tally[id]||{c:0,n:0}, goodRun = run.kind==="practice" && tt.n && tt.c/tt.n >= 0.5;
+        if(mastery(id) < CFG.CHAIN_BELOW && !h.chained && !goodRun){ h.chained=true; h.lastChainReason=`Your score is under ${CFG.CHAIN_BELOW}%. Read the notes and pass the quick check to unlock practice.`; }
+        const t=run.tally[id]||{c:0,n:0}, r=ROSTER.find(x=>x.id===id);
+        lines.push(`<li>${r.rune} <b>${esc(r.topic)}</b>: ${t.c}/${t.n} correct → mastery <b>${mastery(id)}%</b> ${h.chained?'<span style="color:var(--trap)">📖 needs study</span>':'<span style="color:var(--good)">unlocked</span>'}</li>`); });
+    }
+    let title = run.kind==="sorting" ? "Placement results" : run.kind==="practice" ? "Practice done!" : "";
+    let body = `<ul>${lines.join("")}</ul>`;
+    if(run.kind==="boss"){
+      const won = run.hp<=0;
+      if(won){ S.finalWon=true; title="🏆 You beat the Final Boss!"; body=`<p>You're ready. Go ace that final!</p>`; }
+      else { title="👾 The Boss won this time";
+        Object.keys(run.missedHubs).forEach(id=>{ const h=hubState(id); h.chained=true; h.lastChainReason="You missed questions here in the Final Boss. Review the notes, then try again."; });
+        body=`<p>${CFG.BOSS_HP-run.hp} of ${CFG.BOSS_HP} right. Review these topics and try again:</p><ul>${Object.keys(run.missedHubs).map(id=>{const r=ROSTER.find(x=>x.id===id);return `<li>${r.rune} ${esc(r.topic)}</li>`;}).join("")}</ul>`; }
+    }
+    persist();
+    $("#quiz").innerHTML = `<div class="card"><h2>${title}</h2>${body}<div class="row" style="margin-top:10px"><button class="primary" onclick="App.go('map')">Return to the map</button></div></div>`;
+    run=null;
+  },
+
+  /* ── ADMIN ── */
+  showAdmin(){
+    if(!S||!S.admin) return;
+    const rows = ROSTER.filter(r=>HUBDATA[r.id]).map(r=>{ const h=hubState(r.id), n=HUBDATA[r.id].questions.length;
+      return `<div class="adminrow"><span class="nm">${r.rune} <b>${esc(r.name)}</b><br><span class="muted" style="font-size:.8rem">${mastery(r.id)}% · ${h.chained?"🔒 locked":"open"} · ${n} questions</span></span>
+        <button onclick="App.openGrimoire('${r.id}')">Notes</button>
+        <button onclick="App.startSeal('${r.id}')">Quick check</button>
+        <button onclick="App.startPractice('${r.id}')">Practice</button>
+        <button onclick="App.startSorting(false,'${r.id}')">Placement</button>
+        <button onclick="App.adminSet('${r.id}',30)">Set 30%</button>
+        <button onclick="App.adminSet('${r.id}',85)">Set 85%</button>
+        <button onclick="App.adminSet('${r.id}',100)">Set 100%</button>
+        <button onclick="App.adminLock('${r.id}')">${h.chained?"Unlock":"Lock"}</button></div>`; }).join("");
+    $("#admin").innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">🛠 Admin</h2><span class="spacer"></span><button class="ghost" onclick="App.go('map')">Map</button><button class="ghost" onclick="App.logout()">Log out</button></div>
+      <p class="muted">Jump anywhere. While in admin mode, every question shows its answer and a Skip button. Admin scores are saved only under the name “${esc(CFG.ADMIN_NAME)}”.</p>
+      <div class="btncol" style="flex-direction:row;flex-wrap:wrap;gap:8px">
+        <button class="primary" onclick="App.startBoss()">Fight Final Boss</button>
+        <button onclick="App.adminPlacement()">Full placement quiz</button>
+        <button onclick="App.adminAll(100)">All topics → 100%</button>
+        <button onclick="App.adminAll(85)">All topics → 85%</button>
+        <button onclick="App.adminAll(30)">All topics → 30% (locked)</button>
+        <button onclick="App.adminReset()">Reset admin progress</button></div></div>
+      <div class="card" style="margin-top:14px">${rows}</div>`;
+    this.go("admin");
+  },
+  adminSet(id,pct,quiet){ const h=hubState(id); h.sorted=true; h.rec=Array.from({length:CFG.WINDOW},()=>({p:4*pct/100,m:4,t:Date.now()})); h.chained = pct < CFG.CHAIN_BELOW; if(!h.chained) h.lastChainReason=""; else h.lastChainReason=`Your score is under ${CFG.CHAIN_BELOW}%. Read the notes and pass the quick check to unlock practice.`; persist(); if(!quiet) this.showAdmin(); },
+  adminAll(pct){ ROSTER.forEach(r=>{ if(HUBDATA[r.id]) this.adminSet(r.id,pct,true); }); S.finalWon=false; persist(); toast(`All topics set to ${pct}%.`); this.showAdmin(); },
+  adminLock(id){ const h=hubState(id); h.chained=!h.chained; persist(); this.showAdmin(); },
+  adminPlacement(){ ROSTER.forEach(r=>{ if(HUBDATA[r.id]) hubState(r.id).sorted=false; }); this.startSorting(true); },
+  adminReset(){ if(!confirm("Reset all admin progress?")) return; S=blankSave(CFG.ADMIN_NAME); S.admin=true; ROSTER.forEach(r=>{ if(HUBDATA[r.id]) hubState(r.id).sorted=true; }); persist(); this.showAdmin(); },
+  adminSkip(){ if(!run) return; run.answered=true; if(run.kind==="boss") run.hp--; this.next(); },
+
+  /* ── GRIMOIRE ── */
+  openGrimoire(id){
+    const H=HUBDATA[id], r=ROSTER.find(x=>x.id===id);
+    const srcs = Object.values(H.sources||{}).join(" · ");
+    $("#grim").innerHTML = `<div class="row" style="margin-bottom:10px"><button class="ghost" onclick="App.go('map')">← Map</button></div>
+      <div class="scroll"><h2>${r.rune} ${esc(r.name)}: Study Notes</h2><p class="src">From: ${esc(srcs)}. Slide numbers are in [brackets].</p>
+      ${H.grimoire.map(sec=>`<h3>${sec.title}</h3><ul>${sec.points.map(p=>`<li>${p.replace(/\[([A-Z]{2,5}) ([^\]]+)\]/g,'<span class="src">[$1 $2]</span>')}</li>`).join("")}</ul>`).join("")}
+      </div>
+      <div class="card" style="margin-top:16px;text-align:center">
+        <h3>Quick Check</h3><p class="muted">Get ${CFG.SEAL_PASS} of ${CFG.SEAL_DRAW} right to unlock practice for this topic.</p>
+        <button class="primary" onclick="App.startSeal('${id}')">Start quick check</button></div>`;
+    this.go("grim");
+  },
+  startSeal(id){
+    const H=HUBDATA[id]; run={ kind:"seal", hub:id, items:shuffle(H.seal).slice(0,2).concat(shuffle(H.questions.filter(q=>q.tier==="spell")).slice(0,CFG.SEAL_DRAW-2)), i:0, right:0 };
+    this.renderSeal();
+  },
+  renderSeal(){
+    const q=run.items[run.i]; const keep=q.keepOrder||q.multi||q.choices.some(c=>/of the above|^\s*both\b|^\s*neither\b/i.test(c)); run.order=keep?q.choices.map((_,k)=>k):shuffle(q.choices.map((_,k)=>k)); run.answered=false;
+    $("#quiz").innerHTML = `<div class="card"><div class="qhead"><h3 style="margin:0">📖 Quick Check</h3><span class="muted">${run.i+1} / ${run.items.length}</span></div>
+      <div class="qtext">${q.q}</div><div class="choices">${run.order.map(k=>`<button class="choice" data-k="${k}" onclick="App.sealAnswer(${k})">${keep?String.fromCharCode(97+k)+") ":""}${q.choices[k]}${S.admin&&k===q.answer?" ★":""}</button>`).join("")}</div><div id="fb"></div></div>`;
+    this.go("quiz");
+  },
+  sealAnswer(k){
+    if(run.answered) return; run.answered=true; const q=run.items[run.i]; if(k===q.answer) run.right++;
+    document.querySelectorAll(".choice").forEach(b=>{ const j=+b.dataset.k; b.disabled=true; if(j===q.answer) b.classList.add("correct"); else if(j===k) b.classList.add("wrong"); });
+    const last = run.i===run.items.length-1;
+    $("#fb").innerHTML = `<div class="row" style="margin-top:14px"><span class="spacer"></span><button class="primary" onclick="App.sealNext()">${last?"Finish":"Next →"}</button></div>`;
+  },
+  sealNext(){
+    run.i++; if(run.i<run.items.length) return this.renderSeal();
+    const id=run.hub, h=hubState(id), pass=run.right>=CFG.SEAL_PASS;
+    if(pass){ h.chained=false; h.studied++; h.lastChainReason=""; persist(); }
+    $("#quiz").innerHTML = `<div class="card" style="text-align:center"><h2>${pass?"🔓 Practice unlocked!":"Not quite yet"}</h2>
+      <p>${run.right} / ${run.items.length} correct.</p>
+      <p class="muted">${pass?"Nice work. Practice is open for this topic.":"Look over the notes again, then retry."}</p>
+      <div class="row" style="justify-content:center">${pass?`<button class="primary" onclick="App.startPractice('${id}')">Start practice</button>`:`<button class="primary" onclick="App.openGrimoire('${id}')">Back to notes</button>`}<button onclick="App.go('map')">Map</button></div></div>`;
+    run=null;
+  }
+};
+
+/* resume last wizard name */
+try{ const last=localStorage.getItem("neuroQuest:last"); if(last) $("#username").value=last; }catch(e){}
+$("#username").addEventListener("keydown",e=>{ if(e.key==="Enter") App.login(); });
+</script>
+</body>
+</html>
